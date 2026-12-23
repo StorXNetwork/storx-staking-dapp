@@ -61,8 +61,9 @@ class Dashboard extends React.Component {
     if (!this.state.data) return;
     const data =
       this.state.data.allStakeholders || this.state.data.stakeHolders;
+    const normalizedFilter = filter ? toXdcAddress(filter).toLowerCase() : "";
     const filtered = Object.keys(data).reduce((acc, curr) => {
-      if (toXdcAddress(curr).toLowerCase().includes(toXdcAddress(filter).toLowerCase())) {
+      if (toXdcAddress(curr).toLowerCase().includes(normalizedFilter)) {
         acc[curr] = data[curr];
       }
       return acc;

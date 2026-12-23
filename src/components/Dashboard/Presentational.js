@@ -60,36 +60,41 @@ function RenderRows(
 
   for (let i = 0; i < holders.length; i++) {
     const data = holders[i];
+    if (!data) continue;
+
+    const stakerHolder =
+      (data.stake && data.stake.stakerHolder) || data.address;
+    if (!stakerHolder) continue;
+
+    const reputation = data.reputation != null ? data.reputation : 0;
+    const stakedAmount =
+      data.stake && data.stake.stakedAmount != null
+        ? FormatNumber(fromWei(String(data.stake.stakedAmount)))
+        : "0";
+
     const status =
-      reputationThreshold <= data.reputation ? (
+      reputationThreshold <= reputation ? (
         // <span className="btn btn-farmnode">Active</span>
           <img src={tickIcon} style={{ maxWidth: "20px", margin: "0 0 0 18px" }} alt="icon" />
       ) : (
           /*<span className="btn btn-slashed">Inactive</span>*/
           <img src={crossIcon} style={{ maxWidth: "20px", margin: "0 0 0 18px" }} alt="icon" />
       );
-    const pinClass = favorite.includes(
-      fromXdcAddress(data.stake.stakerHolder).toLowerCase()
-    )
-      ? "pin active"
-      : "pin";
+    const isFavorite =
+      Array.isArray(favorite) &&
+      favorite.includes(fromXdcAddress(stakerHolder).toLowerCase());
+    const pinClass = isFavorite ? "pin active" : "pin";
 
     nodes.push(
-      <tr className="hover-grow">
+      <tr key={stakerHolder} className="hover-grow">
         <td
-          onClick={() => toggleFavorite(data.stake.stakerHolder)}
+          onClick={() => toggleFavorite(stakerHolder)}
           className={pinClass}
         >
           <span className="table-responsive-stack-thead">FAVORITE</span>
 
           <FontAwesomeIcon
-            className={
-              favorite.includes(
-                fromXdcAddress(data.stake.stakerHolder).toLowerCase()
-              )
-                ? "active"
-                : ""
-            }
+            className={isFavorite ? "active" : ""}
             icon={faStar}
           />
         </td>
@@ -100,14 +105,15 @@ function RenderRows(
           </span>
           <a
             target="_blank"
-            href={ADDR_LINK(EXPLORER, toXdcAddress(data.stake.stakerHolder))}
+            rel="noreferrer"
+            href={ADDR_LINK(EXPLORER, toXdcAddress(stakerHolder))}
           >
-            {toXdcAddress(data.stake.stakerHolder)}
+            {toXdcAddress(stakerHolder)}
           </a>
         </td>
         <td>
           <span className="table-responsive-stack-thead">STAKED AMOUNT</span>
-          {FormatNumber(fromWei(data.stake.stakedAmount))} SRX
+          {stakedAmount} SRX
         </td>
         <td>
           <span className="table-responsive-stack-thead">REPUTATION</span>
@@ -116,7 +122,7 @@ function RenderRows(
             <span className="heartbit"></span>
             <span className="point"></span>
           </div>
-          {FormatNumber(data.reputation)}
+          {FormatNumber(reputation)}
         </td>
         <td>
           <span className="table-responsive-stack-thead">STATUS</span>
@@ -198,7 +204,9 @@ function DashboardPresentation({
   const nodeCountTab = data ? Object.keys(data.stakeHolders).length : "-";
   const inactiveNode = data
     ? Object.keys(data.stakeHolders).filter(
-        (x) => data.stakeHolders[x].reputation < data.reputationThreshold
+        (x) =>
+          data.stakeHolders[x] &&
+          data.stakeHolders[x].reputation < data.reputationThreshold
       )
     : LOADER_BOX;
   const favoriteNode = data
@@ -220,12 +228,15 @@ function DashboardPresentation({
     ? data.interest / data.interestPrecision
     : LOADER_BOX;
 
+  const mapStakeHolder = (x) =>
+    data.stakeHolders[x]
+      ? { ...data.stakeHolders[x], address: x }
+      : { address: x };
+
   const displayNodeTab = {
-    0: data
-      ? Object.keys(data.stakeHolders).map((x) => data.stakeHolders[x])
-      : null,
-    1: data ? favoriteNode.map((x) => data.stakeHolders[x]) : null,
-    2: data ? inactiveNode.map((x) => data.stakeHolders[x]) : null,
+    0: data ? Object.keys(data.stakeHolders).map(mapStakeHolder) : null,
+    1: data ? favoriteNode.map(mapStakeHolder) : null,
+    2: data ? inactiveNode.map(mapStakeHolder) : null,
   };
 
   const displayNode = displayNodeTab[`${tab}`];
@@ -235,6 +246,7 @@ function DashboardPresentation({
   }, [active]);
 
   useEffect(() => {
+    setActive(0);
     filterData(addrFilter);
   }, [addrFilter]);
 
@@ -605,7 +617,7 @@ function DashboardPresentation({
                           value={`${tab}`}
                           onChange={(v) => {
                             setActive(0);
-                            setTab(v.target.value);
+                            setTab(Number(v.target.value));
                           }}
                       >
                         {/*<option value="0">
@@ -677,7 +689,10 @@ function DashboardPresentation({
                             id="change-record-count"
                             className="select"
                             value={pageLength}
-                            onChange={(e) => setPageLength(e.target.value)}
+                            onChange={(e) => {
+                              setActive(0);
+                              setPageLength(Number(e.target.value));
+                            }}
                         >
                           <option value="10">10</option>
                           <option value="20">20</option>
